@@ -1,0 +1,19 @@
+[project]
+name = "financial-agent-evaluation"
+version = "0.1.0"
+description = "Benchmark for evaluating AI financial agents."
+requires-python = ">=3.11"
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["."]
+addopts = "-ra --strict-markers"
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.ruff.lint]
+# F: pyflakes (undefined names, unused imports, redefined functions)
+# E9: syntax errors
+select = ["F", "E9"]

@@ -9,7 +9,9 @@ def configure_logging() -> None:
     """
     Configure application-wide logging.
 
-    Call this once during application startup.
+    Call this once during application startup. ``force=True`` replaces
+    handlers installed earlier (e.g. by a server or test runner), which
+    would otherwise make ``basicConfig`` a silent no-op.
     """
 
     settings = get_settings()
@@ -22,6 +24,7 @@ def configure_logging() -> None:
             "%(name)s "
             "%(message)s"
         ),
+        force=True,
     )
 
 
