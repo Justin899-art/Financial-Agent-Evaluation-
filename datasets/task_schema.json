@@ -1,0 +1,90 @@
+{
+  "additionalProperties": false,
+  "description": "One benchmark task with a verified reference answer.\n\nAmounts are Decimals and are written to JSON as strings, so no value\never passes through binary floating point.",
+  "properties": {
+    "id": {
+      "description": "Unique id, e.g. is-001.",
+      "pattern": "^[a-z]+-\\d{3}$",
+      "title": "Id",
+      "type": "string"
+    },
+    "category": {
+      "enum": [
+        "income_statement",
+        "balance_sheet",
+        "valuation"
+      ],
+      "title": "Category",
+      "type": "string"
+    },
+    "metric": {
+      "description": "Which figure the agent must produce.",
+      "enum": [
+        "gross_profit",
+        "ebitda",
+        "ebit",
+        "ebt",
+        "net_income",
+        "total_current_assets",
+        "total_assets",
+        "total_liabilities",
+        "total_equity",
+        "balance_difference",
+        "npv"
+      ],
+      "title": "Metric",
+      "type": "string"
+    },
+    "prompt": {
+      "description": "Exactly what the agent is asked.",
+      "minLength": 1,
+      "title": "Prompt",
+      "type": "string"
+    },
+    "inputs": {
+      "additionalProperties": {
+        "anyOf": [
+          {
+            "type": "string"
+          },
+          {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          }
+        ]
+      },
+      "description": "The figures stated in the prompt, by name.",
+      "title": "Inputs",
+      "type": "object"
+    },
+    "expected_answer": {
+      "description": "Reference answer computed by the calculations package.",
+      "title": "Expected Answer",
+      "type": "string"
+    },
+    "tolerance": {
+      "description": "Largest absolute difference that still passes.",
+      "title": "Tolerance",
+      "type": "string"
+    },
+    "unit": {
+      "const": "USD",
+      "default": "USD",
+      "title": "Unit",
+      "type": "string"
+    }
+  },
+  "required": [
+    "id",
+    "category",
+    "metric",
+    "prompt",
+    "inputs",
+    "expected_answer",
+    "tolerance"
+  ],
+  "title": "Task",
+  "type": "object"
+}
