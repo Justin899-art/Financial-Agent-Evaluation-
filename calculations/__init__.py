@@ -31,11 +31,14 @@ from calculations.income_statement import (
     reconcile_income_statement,
     validate_income_statement,
 )
+from calculations.valuation import calculate_npv
+
 __all__ = [
     "DEFAULT_TOLERANCE",
     "BalanceSheetComputedTotals",
     "BalanceSheetReconciliationResult",
     "BalanceSheetValidationReport",
+    "calculate_npv",
     "IncomeStatementComputed",
     "IncomeStatementValidationReport",
     "ValidationIssue",

@@ -1,7 +1,9 @@
 # data.py
 
-from decimal import Decimal, InvalidOperation
+from decimal import Decimal
 from typing import Any, TypedDict
+
+from calculations.common import require_amount
 
 
 class FinancialRecord(TypedDict):
@@ -19,33 +21,14 @@ def parse_financial_amount(
     """
     Convert a supported input into a finite Decimal.
 
+    Delegates to the single shared parser used by the calculations
+    package, so validation rules cannot drift apart.
+
     Raises:
         ValueError: If the input cannot represent a finite amount.
     """
 
-    if isinstance(value, bool):
-        raise ValueError(
-            f"{field_name} must be a valid financial amount."
-        )
-
-    if value is None:
-        raise ValueError(
-            f"{field_name} cannot be missing."
-        )
-
-    try:
-        amount = Decimal(str(value))
-    except (InvalidOperation, ValueError, TypeError) as exc:
-        raise ValueError(
-            f"{field_name} must be a valid financial amount."
-        ) from exc
-
-    if not amount.is_finite():
-        raise ValueError(
-            f"{field_name} must be finite."
-        )
-
-    return amount
+    return require_amount(value, field_name)
 
 
 def validate_financial_data(

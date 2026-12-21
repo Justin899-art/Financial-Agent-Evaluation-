@@ -1,3 +1,53 @@
+"""Income statement subtotals and validation (Stage 1)."""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+from decimal import Decimal
+from typing import Any
+
+from calculations.common import (
+    DEFAULT_TOLERANCE,
+    amounts_equal,
+    require_amount,
+    require_tolerance,
+)
+
+__all__ = [
+    "DEFAULT_TOLERANCE",
+    "IncomeStatementComputed",
+    "IncomeStatementValidationReport",
+    "ValidationIssue",
+    "compute_ebit",
+    "compute_ebitda",
+    "compute_ebt",
+    "compute_gross_profit",
+    "compute_income_statement_subtotals",
+    "compute_net_income",
+    "reconcile_income_statement",
+    "validate_income_statement",
+]
+
+
+def compute_gross_profit(revenue: Any, cost_of_goods_sold: Any) -> Decimal:
+    """Gross profit = Revenue - Cost of goods sold."""
+    rev = require_amount(revenue, "revenue")
+    cogs = require_amount(cost_of_goods_sold, "cost_of_goods_sold")
+    return rev - cogs
+
+
+def compute_ebitda(gross_profit: Any, operating_expenses: Any) -> Decimal:
+    """
+    EBITDA = Gross profit - Operating expenses.
+
+    ``operating_expenses`` must EXCLUDE depreciation and amortization;
+    D&A is subtracted separately in :func:`compute_ebit`.
+    """
+    gp = require_amount(gross_profit, "gross_profit")
+    opex = require_amount(operating_expenses, "operating_expenses")
+    return gp - opex
+
+
+def compute_ebit(
     ebitda: Any,
     depreciation_amortization: Any,
 ) -> Decimal:
@@ -61,12 +111,16 @@ class ValidationIssue:
     expected: Decimal
     reported: Decimal
     difference: Decimal
-@dataclass
+@dataclass(frozen=True)
 class IncomeStatementValidationReport:
     """Result of validating reported subtotals against formulas."""
-    is_valid: bool
     tolerance: Decimal
     issues: list[ValidationIssue] = field(default_factory=list)
+
+    @property
+    def is_valid(self) -> bool:
+        """True when no reported subtotal differs from its recomputation."""
+        return not self.issues
 def validate_income_statement(
     *,
     revenue: Any,
@@ -86,6 +140,7 @@ def validate_income_statement(
     Validate reported subtotals against deterministic recomputation.
     Does not modify inputs or substitute missing values with zero.
     """
+    tolerance = require_tolerance(tolerance)
     computed = compute_income_statement_subtotals(
         revenue=revenue,
         cost_of_goods_sold=cost_of_goods_sold,
@@ -114,12 +169,8 @@ def validate_income_statement(
                 )
             )
     return IncomeStatementValidationReport(
-        is_valid=len(issues) == 0,
         tolerance=tolerance,
         issues=issues,
     )
-def reconcile_income_statement(
-    **kwargs: Any,
-) -> IncomeStatementValidationReport:
-    """Alias for validate_income_statement."""
-    return validate_income_statement(**kwargs)
+# Alias kept for API compatibility; same signature and type checking.
+reconcile_income_statement = validate_income_statement

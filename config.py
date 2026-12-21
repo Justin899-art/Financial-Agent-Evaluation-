@@ -1,9 +1,10 @@
 # config.py
 
 from functools import lru_cache
-from typing import Literal
+from typing import Any, Literal
+from urllib.parse import urlsplit
 
-from pydantic import Field, SecretStr, field_validator
+from pydantic import Field, SecretStr, field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -34,12 +35,30 @@ class Settings(BaseSettings):
 
     financial_data_api_key: SecretStr | None = None
 
+    # The only host the API key is ever sent to, e.g.
+    # "https://api.example-data.com". When set, fetch_json refuses
+    # every other host.
+    financial_data_base_url: str | None = None
+
     model_config = SettingsConfigDict(
         env_file=".env",
         env_file_encoding="utf-8",
         extra="ignore",
+        # Applies to variable NAMES only; values are normalized below.
         case_sensitive=False,
     )
+
+    @field_validator("environment", mode="before")
+    @classmethod
+    def normalize_environment(cls, value: Any) -> Any:
+        """Accept ENVIRONMENT=Production as well as production."""
+        return value.strip().lower() if isinstance(value, str) else value
+
+    @field_validator("log_level", mode="before")
+    @classmethod
+    def normalize_log_level(cls, value: Any) -> Any:
+        """Accept LOG_LEVEL=info as well as INFO."""
+        return value.strip().upper() if isinstance(value, str) else value
 
     @field_validator("app_name")
     @classmethod
@@ -70,27 +89,58 @@ class Settings(BaseSettings):
 
         return value
 
-    def validate_runtime_requirements(self) -> None:
-        """Validate settings required by the active application."""
+    @field_validator("financial_data_base_url")
+    @classmethod
+    def validate_base_url(cls, value: str | None) -> str | None:
+        """Require an HTTPS URL with a hostname."""
 
-        if (
-            self.environment == "production"
-            and self.financial_data_api_key is None
-        ):
+        if value is None:
+            return None
+
+        parsed = urlsplit(value.strip())
+
+        if parsed.scheme.lower() != "https" or not parsed.hostname:
             raise ValueError(
-                "FINANCIAL_DATA_API_KEY is required "
-                "in production."
+                "FINANCIAL_DATA_BASE_URL must be an https:// URL."
             )
+
+        return value.strip()
+
+    @property
+    def trusted_api_host(self) -> str | None:
+        """Lower-cased hostname of the configured data provider."""
+
+        if self.financial_data_base_url is None:
+            return None
+
+        hostname = urlsplit(self.financial_data_base_url).hostname
+        return hostname.lower().rstrip(".") if hostname else None
+
+    @model_validator(mode="after")
+    def validate_runtime_requirements(self) -> "Settings":
+        """Validate settings required by the active environment."""
+
+        if self.environment == "production":
+            if self.financial_data_api_key is None:
+                raise ValueError(
+                    "FINANCIAL_DATA_API_KEY is required in production."
+                )
+            if self.financial_data_base_url is None:
+                raise ValueError(
+                    "FINANCIAL_DATA_BASE_URL is required in production "
+                    "so the API key is only sent to a trusted host."
+                )
+
+        return self
 
 
 @lru_cache(maxsize=1)
 def get_settings() -> Settings:
-    """Return a cached, validated settings instance."""
+    """
+    Return a cached, validated settings instance.
 
-    settings = Settings()
-    settings.validate_runtime_requirements()
+    Settings are loaded lazily (never at import time). Tests that change
+    environment variables should call ``get_settings.cache_clear()``.
+    """
 
-    return settings
-
-
-settings = get_settings()
+    return Settings()
