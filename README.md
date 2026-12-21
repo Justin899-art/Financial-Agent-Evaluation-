@@ -3,7 +3,7 @@ Production-oriented benchmark for evaluating AI financial agents on numerical ac
 # Executive Summary
 CFO Bench evaluates whether AI financial agents produce accurate, grounded, and decision-useful analysis across valuation, forecasting, financial statements, and scenario planning. AI agents can produce financial analysis that reads well and is wrong: a miscalculated figure, an assumption nobody stated, a number that can't be traced to a source. In finance, one bad number can move a decision. General-purpose benchmarks don't catch this because they test broad reasoning, not financial rigor.
 
-CFO Bench closes that gap. Each of its [N] tasks has a verified reference answer, a tolerance, and required evidence. Agents are scored against these checks, and results roll up into per-dimension pass/fail thresholds that support a deploy or don't-deploy decision.
+CFO Bench closes that gap. Each of its 24 tasks has a verified reference answer, a tolerance, and required evidence. Agents are scored against these checks, and results roll up into per-dimension pass/fail thresholds that support a deploy or don't-deploy decision.
 
 1. Business Objective
 Reduce financial-analysis risk by detecting calculation errors, unsupported assumptions, incorrect tool usage, hallucinations, and overconfident conclusions before deployment.
@@ -23,7 +23,36 @@ The framework combines deterministic Python calculations, benchmark datasets, ad
 Each evaluation produces a performance scorecard, failure classification, root-cause analysis, and recommended remediation. 
 
 5. Technology
-Python, FastAPI, Pydantic, Pandas, pytest, Docker, SQLite/PostgreSQL, and GitHub Actions.
+Python, Pydantic, httpx, pytest, ruff and GitHub Actions. The Claude adapter uses the Anthropic Python SDK.
 
 6. Analyst Perspective
 The objective is not merely to generate fluent answers, but to determine whether AI-generated financial analysis is mathematically correct, economically reasonable, transparent, and suitable for decision-making.
+
+# Quickstart
+
+```bash
+pip install -r requirements-dev.txt
+python -m scripts.run_evaluation --agent reference
+```
+
+The reference agent answers with the deterministic calculations and always scores 100%; it checks that the pipeline and dataset agree.
+
+To benchmark Claude:
+
+```bash
+pip install -r requirements-agents.txt
+ant auth login   # or set ANTHROPIC_API_KEY
+python -m scripts.run_evaluation --agent claude --output results.json
+```
+
+Each run makes one API request per task (24 in total), billed to your Anthropic account. Options: `--model`, `--effort`, `--min-pass-rate`, `--min-category-pass-rate`. The exit code is 0 when the agent meets the deploy thresholds and 1 when it does not, so a run can gate a deployment.
+
+To benchmark another model, write a class with a `name` and a `run(task) -> AgentResponse` method (see `agent/financial_agent.py`).
+
+# Dataset
+
+`datasets/tasks.jsonl` holds 24 tasks: 10 income statement, 7 balance sheet and 7 NPV. Every reference answer is computed by the `calculations` package, and CI fails if the file is edited by hand. To add tasks, edit the scenarios in `scripts/build_tasks.py`, then run `python -m scripts.build_tasks`.
+
+# Status
+
+Phase 1 (numerical accuracy) is complete. Grounding, trajectory and safety evaluation, adversarial tasks and the Markdown report are planned.
